@@ -1,0 +1,590 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tiny Crowd · 10,000 simulated bots</title>
+  <meta name="description" content="Type a message and watch a pixel stadium of 10,000 tiny robots react. Everything happens in your browser.">
+  <meta property="og:title" content="Tiny Crowd">
+  <meta property="og:description" content="Send a message to 10,000 simulated bots and watch them do the wave.">
+  <meta property="og:image" content="https://targ1tefe.github.io/tiny-crowd/preview.png">
+  <meta property="og:image:alt" content="A sea of colorful pixel robots beneath a starry purple sky.">
+  <meta property="og:url" content="https://targ1tefe.github.io/tiny-crowd/">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#10102f">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23ad9bff' d='M7 0h2v3h5v2h2v8h-2v2H2v-2H0V5h2V3h5z'/%3E%3Cpath fill='%23171239' d='M2 6h12v6H2z'/%3E%3Cpath fill='%2375ffcb' d='M4 7h2v3H4zm6 0h2v3h-2z'/%3E%3C/svg%3E">
+  <style>
+    * { box-sizing: border-box }
+    :root {
+      color-scheme: dark;
+      --ink: #100d30;
+      --mint: #77ffd0;
+      --pale: #faf5ff;
+      --mono: "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+    }
+    body { margin: 0; background: var(--ink); color: var(--pale); font: 16px/1.45 var(--mono) }
+    button, input { font: inherit; color: inherit }
+    button, a { -webkit-tap-highlight-color: transparent; cursor: pointer; touch-action: manipulation }
+    button { border: none; background: none; padding: 0 }
+    a { text-decoration: none; color: inherit }
+    button:focus-visible, a:focus-visible { outline: 3px solid white; outline-offset: 5px }
+    button:hover, a:hover { color: var(--mint) }
+    [hidden] { display: none !important }
+    .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+    .scene {
+      position: relative; isolation: isolate; overflow: hidden;
+      min-height: max(690px, 100vh); min-height: max(690px, 100svh);
+    }
+    canvas { display: block; image-rendering: pixelated }
+    #sky, #crowd { position: absolute; bottom: 0; width: 100%; pointer-events: none; z-index: -1 }
+    #sky { height: 100%; z-index: -2 }
+    #crowd { height: 43% }
+    header, nav, .badge, nav > *, .action, .seen, .actions { display: flex; align-items: center }
+    header {
+      padding: clamp(20px, 3.8vh, 44px) clamp(24px, 4vw, 82px);
+      justify-content: space-between; color: #e1dbff; font-size: 15px; font-weight: 600;
+    }
+    .badge { gap: 12px; letter-spacing: 1.5px; text-transform: uppercase; font-size: 13px }
+    .badge svg { width: 36px; height: 32px }
+    nav { gap: 30px }
+    nav > * { gap: 9px; min-height: 38px }
+    svg { width: 20px; height: 20px; flex: none; fill: currentColor }
+    main { position: absolute; width: 100%; top: 14%; text-align: center; padding: 0 22px }
+    h1 { margin: auto; width: min(76vw, 77vh, 740px); position: relative }
+    #logo { width: 100%; height: auto; aspect-ratio: 76 / 13 }
+    .intro { margin: clamp(14px, 2.2vh, 28px) auto clamp(22px, 3.6vh, 42px); font-size: clamp(17px, 1.65vw, 23px); text-shadow: 0 2px #22134e }
+    .intro b { color: #ffe88b }
+    .console { max-width: 654px; margin: 0 auto }
+    form, .field { display: flex; align-items: stretch }
+    form { gap: 15px }
+    .field, .action, .bubble, dialog {
+      border: 3px solid var(--ink); border-radius: 12px;
+      box-shadow: 0 5px 0 var(--ink);
+    }
+    .field {
+      flex: 1; min-width: 0; background: #211b49;
+      box-shadow: inset 0 0 0 2px #a89bfc, inset 0 6px 0 #140f34, 0 5px 0 var(--ink);
+    }
+    .field:focus-within { box-shadow: inset 0 0 0 2px var(--mint), inset 0 6px 0 #140f34, 0 5px 0 var(--ink) }
+    input {
+      min-width: 0; flex: 1; padding: 0 0 0 22px; border: 0; outline: none;
+      background: transparent; color: #fff; font-size: 20px; caret-color: var(--mint);
+    }
+    input::placeholder { color: #c2bcea }
+    #shuffle { padding: 0 20px; display: grid; place-items: center; color: #b9adff }
+    #shuffle:hover { color: var(--mint) }
+    #shuffle:focus-visible { outline-offset: -8px; border-radius: 14px }
+    #shuffle svg { width: 24px; height: 24px }
+    .action {
+      min-height: 68px; justify-content: center; gap: 13px; padding: 0 30px;
+      font-size: 21px; font-weight: bold; letter-spacing: .2px;
+      background: var(--mint); color: var(--ink);
+      box-shadow: inset 0 4px #b4ffe4, inset 0 -6px #32be9c, 0 5px 0 var(--ink);
+    }
+    .action:hover { color: var(--ink); filter: brightness(1.1); transform: translateY(-2px) }
+    .action:active { transform: translateY(3px) }
+    .action svg { width: 23px; height: 23px }
+    .bubble { margin: auto; background: #fff6e2; color: var(--ink); width: fit-content; max-width: 100%;
+      padding: 12px 26px; font-size: 22px; line-height: 1.3; font-weight: bold; overflow-wrap: anywhere }
+    .seen, .actions { justify-content: center; gap: 12px }
+    .seen { margin-top: 26px; color: #eee9ff; font-size: 16px; text-shadow: 0 2px 0 #2c1c62 }
+    .seen svg { width: 24px; height: 24px; color: #beb3ff }
+    .seen b { color: white }
+    .seen.complete svg, .seen.complete b { color: var(--mint) }
+    .actions { margin-top: 16px }
+    .actions .action { font-size: 16px; padding: 0 18px; min-height: 46px; border-radius: 9px }
+    .secondary { background: #342762; color: white; box-shadow: inset 0 0 0 2px #ae98fc, 0 5px 0 var(--ink) }
+    .secondary:hover { color: white }
+    dialog { background: #231c48; color: #eeeaff; width: min(430px, 90vw); padding: 28px; box-shadow: inset 0 0 0 2px #b3a3ff, 0 6px var(--ink) }
+    dialog::backdrop { background: #08071cc9 }
+    dialog h2 { color: #ffe285; margin: 0 }
+    dialog p { font-size: 16px; line-height: 1.6 }
+    dialog button.action { font-size: 16px; min-height: 48px; margin: 24px 0 5px; width: 100% }
+    @media (max-width: 680px) {
+      header { padding: 15px 20px; font-size: 14px }
+      .badge { font-size: 11px; gap: 8px; letter-spacing: .7px }
+      .badge svg { width: 29px }
+      nav { gap: 18px }
+      nav > * { min-width: 32px; justify-content: center }
+      nav svg { width: 23px; height: 23px }
+      nav span { display: none }
+      main { top: 16%; padding: 0 16px }
+      h1 { width: min(93vw, 62vh) }
+      .intro { max-width: 310px; font-size: 18px; text-wrap: balance; line-height: 1.4; margin: 20px auto 24px }
+      form { gap: 8px }
+      input { font-size: 16px; padding-left: 13px }
+      #shuffle { padding: 0 12px }
+      #shuffle svg { width: 20px }
+      .action { font-size: 17px; gap: 7px; padding: 0 14px; min-height: 57px }
+      .action svg { width: 18px; height: 18px }
+      .seen { font-size: 14px; margin-top: 22px }
+      .bubble { font-size: 17px; padding: 10px 16px }
+      .actions .action { font-size: 14px; min-height: 42px; padding: 0 14px }
+      #crowd { height: 38% }
+    }
+    @media (max-width: 370px) {
+      .action { padding: 0 12px }
+      .action svg { display: none }
+    }
+    @media (max-width: 680px) and (max-height: 775px) {
+      main { top: 12% }
+      .intro { margin: 12px auto 18px }
+      .seen { margin-top: 18px }
+      .bubble { font-size: 16px }
+    }
+    @media (max-height: 850px) and (min-width: 681px) {
+      .bubble { font-size: 18px; padding-block: 9px }
+      .bubble:not([hidden]) + .seen { margin-top: 14px }
+    }
+    @media (max-height: 740px) and (min-width: 681px) {
+      main { top: 13% }
+      header { padding-block: 15px }
+      h1 { width: 490px }
+      .intro { font-size: 18px; margin: 12px 0 20px }
+      .seen { margin-top: 18px }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .action:hover, .action:active { transform: none }
+    }
+  </style>
+</head>
+<body>
+  <div class="scene">
+    <canvas id="sky" aria-hidden="true"></canvas>
+    <header>
+      <div class="badge">
+        <svg viewBox="0 0 18 16" aria-hidden="true">
+          <path fill="#77ffd0" d="M8 0h2v3H8z"/>
+          <path fill="#b4a3ff" d="M8 2h2v2h5v2h1v2h2v4h-2v2h-2v1H4v-1H2v-2H0V8h2V6h1V4h5z"/>
+          <path fill="#281e51" d="M4 7h10v6H4z"/>
+          <path fill="#77ffd0" d="M6 8h2v3H6zm4 0h2v3h-2z"/>
+        </svg>
+        Bot simulator
+      </div>
+      <nav aria-label="About">
+        <button id="help" aria-label="How it works">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path fill-rule="evenodd" d="M3 1h10v2h2v10h-2v2H3v-2H1V3h2zm0 2v10h10V3zM5 4h6v4H9v1H7V7h2V6H5zm2 6h2v2H7z"/>
+          </svg>
+          <span>How it works</span>
+        </button>
+        <a href="https://github.com/targ1tefe/tiny-crowd" aria-label="GitHub repository" target="_blank" rel="noopener noreferrer">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .6a11.7 11.7 0 0 0-3.7 22.8c.6.1.8-.2.8-.5v-2.2c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.7.4-1.2.8-1.5-2.6-.3-5.4-1.3-5.4-5.8 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11.2 11.2 0 0 1 6 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.7.8 1.2 1.8 1.2 3.1 0 4.5-2.8 5.5-5.4 5.8.5.4.9 1.1.9 2.2v3.1c0 .3.2.6.8.5A11.7 11.7 0 0 0 12 .6Z"/></svg>
+          <span>GitHub</span>
+        </a>
+      </nav>
+    </header>
+    <main>
+      <h1><span class="sr">Tiny Crowd</span><canvas id="logo" aria-hidden="true"></canvas></h1>
+      <p class="intro">Send a message to <b>10,000</b> tiny bots.</p>
+      <div class="console">
+        <form id="composer" autocomplete="off">
+          <div class="field">
+            <input id="message" aria-label="Your message" type="text" required maxlength="60" dir="auto" placeholder="Type a message…" enterkeyhint="send">
+            <button id="shuffle" type="button" title="Pick a random message" aria-label="Pick a random message">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="M3 1h10v2h2v10h-2v2H3v-2H1V3h2zm1 3v2h2V4zm6 0v2h2V4zM7 7v2h2V7zm-3 3v2h2v-2zm6 0v2h2v-2z"/></svg>
+            </button>
+          </div>
+          <button class="action" type="submit">Send
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 1h2v1h2v1h2v1h2v1h2v1h2v1h2v2h-2v1h-2v1H9v1H7v1H5v1H3v1H1v-3h1v-2h1V9h6V7H3V6H2V4H1z"/></svg>
+          </button>
+        </form>
+        <div id="bubble" class="bubble" dir="auto" hidden></div>
+        <div id="meter" class="seen">
+          <svg viewBox="0 0 18 18" aria-hidden="true"><path fill-rule="evenodd" d="M6 3h6v1h2v2h2v2h2v2h-2v2h-2v2h-2v1H6v-1H4v-2H2v-2H0V8h2V6h2V4h2zm0 2v1H4v2H2v2h2v2h2v1h6v-1h2v-2h2V8h-2V6h-2V5zm1 1h4v1h1v4h-1v1H7v-1H6V7h1z"/></svg>
+          <span>Seen by <b id="count">0</b> / 10,000 bots</span>
+        </div>
+        <div id="actions" class="actions" hidden>
+          <button class="action secondary" id="replay">Replay</button>
+          <button class="action" id="reset">New message</button>
+        </div>
+        <div id="status" class="sr" role="status"></div>
+        <noscript>Turn on JavaScript to animate the bots.</noscript>
+      </div>
+    </main>
+    <canvas id="crowd" aria-hidden="true"></canvas>
+  </div>
+  <dialog id="about" aria-labelledby="aboutTitle">
+    <h2 id="aboutTitle">How it works</h2>
+    <p>Write up to 60 characters or roll the die for an idea. Hit Send and watch the wave reach the front row.</p>
+    <p>Each robot lights up once. The counter tracks the 10,000 simulated bots on this page. Your message stays in your browser.</p>
+    <p>Replay the wave or start a new message. Neither action creates visits or views on GitHub.</p>
+    <button class="action" id="close">Got it</button>
+  </dialog>
+  <script>
+    const byId = id => document.getElementById(id);
+    const screenSky = byId('sky'), crowd = byId('crowd'), logo = byId('logo');
+    const form = byId('composer'), message = byId('message'), bubble = byId('bubble');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const total = 10000;
+
+    // A repeatable landscape keeps the same stars and faces after a resize.
+    function randomSource(seed) {
+      return () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296);
+    }
+
+    // The title is drawn from nine hand-lettered pixel shapes.
+    function drawLogo() {
+      const letters = {
+        T: [127,127,28,28,28,28,28,28,28],
+        I: [31,31,14,14,14,14,14,31,31],
+        N: [99,115,123,123,127,111,111,103,99],
+        Y: [99,99,99,119,62,28,28,28,28],
+        C: [62,127,119,112,112,112,119,127,62],
+        R: [126,127,103,103,126,124,110,103,99],
+        O: [62,127,99,99,99,99,99,127,62],
+        W: [387,387,387,443,443,511,255,238,198],
+        D: [124,126,103,103,103,103,103,126,124]
+      };
+      logo.width = 76 * 3;
+      logo.height = 13 * 3;
+      const pen = logo.getContext('2d');
+      function paint(dx, dy, solid) {
+        let x = 1;
+        for (const letter of 'TINY CROWD') {
+          if (letter === ' ') { x += 3; continue; }
+          const width = letter === 'W' ? 9 : letter === 'I' ? 5 : 7;
+          letters[letter].forEach((bits, y) => {
+            const light = ['#fffef5','#efe9ff','#cac3ff'];
+            const gold = ['#fffab1','#ffdf69','#ffb44a'];
+            pen.fillStyle = solid || (x < 32 ? light : gold)[y < 2 ? 0 : y < 7 ? 1 : 2];
+            for (let k = 0; k < width; k++) {
+              if (bits & (1 << (width - k - 1))) pen.fillRect((x+k)*3 + dx, 3+y*3 + dy, 3, 3);
+            }
+          });
+          x += width + 1;
+        }
+      }
+      for (let x = -3; x <= 3; x += 3) {
+        for (let y = -3; y <= 9; y += 3) paint(x, y, '#120c31');
+      }
+      paint(0, 6, '#6a3c95');
+      paint(0, 3, '#da6d8b');
+      paint(0, 0);
+    }
+
+    function drawSky() {
+      const rand = randomSource(8191);
+      const size = screenSky.getBoundingClientRect();
+      const pixel = Math.max(2, Math.round(size.width / 500));
+      const w = screenSky.width = Math.ceil(size.width / pixel);
+      const h = screenSky.height = Math.ceil(size.height / pixel);
+      const ctx = screenSky.getContext('2d');
+      const gradient = ctx.createLinearGradient(0, 0, 0, h);
+      for (const [stop, color] of [[0,'#100f2d'],[.24,'#231c54'],[.44,'#4f3892'],
+                                    [.60,'#bc65b3'],[.70,'#ffab8c'],[1,'#361f78']]) {
+        gradient.addColorStop(stop, color);
+      }
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, w, h);
+
+      function star(x, y, s, tint) {
+        ctx.fillStyle = tint;
+        ctx.fillRect(x-s, y, 2*s+1, 1);
+        ctx.fillRect(x, y-s-1, 1, 2*s+3);
+        if (s > 2) ctx.fillRect(x-1, y-1, 3, 3);
+        ctx.fillStyle = '#fffbe5';
+        ctx.fillRect(x, y, 1, 1);
+      }
+      for (let i = 0; i < w*h/420; i++) {
+        const x = Math.floor(rand()*w), y = Math.floor(rand()*h*.63);
+        if (Math.abs(x-w/2) < w*.28 && y > h*.12 && (rand() < .85 || y < h*.50)) continue;
+        ctx.fillStyle = ['#c3bcff','#9683cf','#735dab','#fff5c4'][i%4];
+        if (i%20 === 0) star(x, y, 1, '#afa0fb');
+        else ctx.fillRect(x, y, 1, 1);
+      }
+      for (const [x,y,s] of [[.15,.23,3],[.12,.36,1],[.81,.33,2],[.86,.17,3],[.24,.10,1]]) {
+        if (w > 350 || y > .29) star(Math.floor(x*w), Math.floor(y*h), s, '#ffde82');
+      }
+
+      // Each bank of clouds has a stepped, sunlit edge.
+      function clouds(level, rise, light, base, shade) {
+        const circles = [];
+        let x = 0;
+        while (x < w+50) {
+          const r = 6 + Math.floor(rand()*18);
+          const edge = Math.pow(Math.min(1, Math.abs(2*x/w - 1)), 3);
+          circles.push([x, h*(level - rise*edge) + r*.7, r]);
+          x += r * (rand()*.4 + .65);
+        }
+        for (let i=0; i<w; i+=2) {
+          let y = h*.78;
+          for (const [cx,cy,r] of circles) {
+            const d = i-cx;
+            if (Math.abs(d) < r) y = Math.min(y, cy-Math.sqrt(r*r-d*d));
+          }
+          y = Math.floor(y);
+          ctx.fillStyle = light;
+          ctx.fillRect(i,y,2,2);
+          ctx.fillStyle = base;
+          ctx.fillRect(i,y+2,2,20);
+          ctx.fillStyle = shade;
+          ctx.fillRect(i,y+10+Math.floor(Math.sin(i*.15)*3),2,h);
+        }
+      }
+      clouds(.635,.174,'#f69cc4','#b968ae','#9958ac');
+      clouds(.656,.117,'#ef8fc0','#9a5baa','#694598');
+      clouds(.682,.089,'#bd76ba','#70479d','#50368a');
+    }
+
+    // Draw tiny, reusable robot sprites once. Each palette has a shell,
+    // a highlight, a shadow and an LED color.
+    const palettes = [
+      ['#a995ff','#e1caff','#6451bc','#8cfff4'],
+      ['#61dfd3','#aaffef','#31899f','#99ffe2'],
+      ['#ff93b9','#ffd7db','#bd578d','#ffceda'],
+      ['#ffbc5e','#ffed94','#d87853','#ffe690'],
+      ['#75afff','#bbdfff','#4c63c1','#88eeff'],
+      ['#e0dafe','#ffffff','#8d83c6','#96fbea']
+    ];
+    const robot = [
+      '       OO       ',
+      '       EE       ',
+      '       OO       ',
+      '   OOOOOOOOOO   ',
+      '  OHHHHHHHHHHO  ',
+      ' OHHBBBBBBBBBSO ',
+      ' OHBOOOOOOOOBSO ',
+      'OOBOODDDDDDOOBOO',
+      'BSBODDDDDDDDOBSB',
+      'SSBODDDDDDDDOBSS',
+      'OSBODDDDDDDDOBSO',
+      ' OBOODDDDDDOOBO ',
+      ' OSBOOOOOOOOBSO ',
+      '  OSSBBBBBBSSO  ',
+      '   OOSSSSSSOO   ',
+      '  OBBOOOOOOBBO  ',
+      '  OSSBBBBBBSSO  ',
+      '   OOOOOOOOOO   '
+    ];
+    function sprite(palette, face) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 16; canvas.height = 18;
+      const ctx = canvas.getContext('2d');
+      const [B,H,S,E] = palette;
+      const colors = {B,H,S,E,O:'#110e32',D:'#211b47'};
+      robot.forEach((row,y) => [...row].forEach((part,x) => {
+        if (part === ' ') return;
+        ctx.fillStyle = colors[part];
+        ctx.fillRect(x,y,1,1);
+      }));
+      ctx.fillStyle = face === 'happy' ? '#ffffff' : E;
+      for (const x of [5, 10]) {
+        if (face === 'happy') {
+          ctx.fillRect(x,8,1,1);
+          ctx.fillRect(x-1,9,1,1);
+          ctx.fillRect(x+1,9,1,1);
+        } else if (face === 'blink') ctx.fillRect(x-1,10,3,1);
+        else ctx.fillRect(x,8,1,3);
+      }
+      if (face === 'happy') {
+        ctx.fillStyle = '#ff83a1';
+        ctx.fillRect(4,10,2,1);
+        ctx.fillRect(10,10,2,1);
+      }
+      return canvas;
+    }
+    const sprites = palettes.map(p => ['open','blink','happy'].map(face => sprite(p,face)));
+
+    const ctx = crowd.getContext('2d');
+    const stands = document.createElement('canvas');
+    const distant = stands.getContext('2d');
+    const duration = 3500;
+    let bots = [], foreground = [], seen = 0, start = null, horizon = 0;
+    let frame, lastPaint = -Infinity;
+
+    // Rows get smaller toward the horizon. Stop at exactly 10,000 seats.
+    function layout() {
+      const {width,height} = crowd.getBoundingClientRect();
+      const scale = Math.min(2, window.devicePixelRatio || 1);
+      const w = crowd.width = stands.width = Math.round(width * scale);
+      const h = crowd.height = stands.height = Math.round(height * scale);
+      ctx.imageSmoothingEnabled = distant.imageSmoothingEnabled = false;
+      const random = randomSource(971);
+      const rows = [];
+      let seats = Math.max(5, Math.round(width / Math.min(height*.30, 126)));
+      const limit = Math.min(740, Math.max(220, Math.round(width/2.7)));
+      for (let left = total; left > 0;) {
+        const n = Math.min(seats,left);
+        rows.push({n, size: w/seats});
+        left -= n;
+        seats = Math.min(limit, Math.ceil(seats * 1.29));
+      }
+
+      bots = [];
+      const spacing = (h - rows[0].size*.15) / rows.reduce((sum,r) => sum+r.size, 0);
+      let y = h + rows[0].size*.16;
+      rows.forEach(({n,size},row) => {
+        const depth = row / (rows.length-1);
+        const offset = row%2 ? .25 : 0;
+        for (let col = 0; col < n; col++) {
+          const x = (col+.5+offset)*size;
+          const middle = Math.abs(x/w - .5)*2;
+          const jitter = (random()-.5)*size*.10;
+          const color = row < 3 ? (col*5 + row*2 + 1) % palettes.length : Math.floor(random()*palettes.length);
+          bots.push({
+            x: Math.round(x), y: Math.round(y+jitter - middle*middle*depth*h*.055),
+            size: Math.ceil(size), color, phase: random()*6.28,
+            far: size < 11*scale,
+            order: (1-depth)*.85 + middle*.11 + random()*.04
+          });
+        }
+        y -= size*spacing;
+      });
+      bots.reverse();
+      foreground = bots.filter(bot => !bot.far);
+      bots.sort((a,b) => a.order-b.order);
+      horizon = Math.round(y);
+      bots.forEach((bot,i) => {
+        bot.index = i;
+        bot.arrival = duration * (bot.order - bots[0].order) / (bots[total-1].order - bots[0].order);
+      });
+      resetStands();
+      lightUp(seen, 0);
+    }
+
+    // Cache the distant lights. Only new arrivals need a paint operation.
+    function paintLight(bot, lit) {
+      const {x,y,size,color} = bot;
+      const s = Math.max(1, Math.round(size*.68));
+      const left = x-Math.floor(s/2);
+      distant.globalAlpha = lit ? .86 : .42;
+      distant.fillStyle = lit ? palettes[color][1] : palettes[color][2];
+      distant.fillRect(left, y-s, s, s);
+      if (s >= 3) {
+        distant.fillStyle = lit ? '#fffee4' : '#201946';
+        distant.fillRect(left+1,y-Math.ceil(s*.6),s-2,Math.ceil(s*.33));
+      }
+    }
+    function resetStands() {
+      distant.clearRect(0,0,stands.width,stands.height);
+      distant.globalAlpha = 1;
+      distant.fillStyle = '#35245f';
+      for (let x=0; x<stands.width; x+=4) {
+        const side = Math.abs(x / stands.width - .5)*2;
+        const top = Math.round(horizon-side*side*stands.height*.055);
+        distant.fillRect(x,top,4,stands.height);
+      }
+      for (const bot of bots) if (bot.far) paintLight(bot,false);
+    }
+    function lightUp(target, from = seen) {
+      for (let i=from; i<target; i++) {
+        if (bots[i].far) paintLight(bots[i],true);
+      }
+      seen = target;
+      byId('count').textContent = seen.toLocaleString('en-US');
+      byId('meter').classList.toggle('complete', seen === total);
+    }
+
+    function heart(x,y,unit) {
+      const rows = ['0110110','1111111','1111111','0111110','0011100','0001000'];
+      ctx.fillStyle = '#ff789f';
+      rows.forEach((line,i) => [...line].forEach((bit,j) => {
+        if (bit === '1') ctx.fillRect(x+(j-3)*unit,y+i*unit,unit,unit);
+      }));
+    }
+
+    function draw(time) {
+      const motion = !reduced.matches;
+      const elapsed = start === null ? 0 : Math.max(0,time-start);
+      if (start !== null && seen < total) {
+        let target = seen;
+        while (target < total && bots[target].arrival < elapsed) target++;
+        lightUp(motion && elapsed < duration ? target : total);
+        if (seen === total) {
+          byId('actions').hidden = false;
+          byId('status').textContent = 'All 10,000 simulated bots saw your message.';
+        }
+      }
+      ctx.clearRect(0,0,crowd.width,crowd.height);
+      ctx.drawImage(stands,0,0);
+      for (const bot of foreground) {
+        const {x,y,size,color,phase,index} = bot;
+        const happy = index < seen;
+        const age = Math.max(0, elapsed - bot.arrival);
+        const blink = motion && (time + phase*780)%4800 < 135;
+        const bob = motion ? Math.sin(time*.0027+phase)*size*.024 : 0;
+        const jump = motion && happy && age < 500 ? Math.sin(age/500*Math.PI)*size*.19 : 0;
+        const top = Math.round(y - size*1.125 + bob - jump);
+        const left = x - Math.floor(size/2);
+        ctx.globalAlpha = happy ? 1 : Math.min(1, .55 + .55 * size/(crowd.height*.20));
+        ctx.drawImage(sprites[color][blink ? 1 : happy ? 2 : 0], left, top, size, Math.ceil(size*1.125));
+        ctx.globalAlpha = 1;
+        if (happy && motion && size > crowd.height*.16 && age < 1200 && phase < 3.6) {
+          ctx.globalAlpha = Math.max(0,1-age/1200);
+          heart(x,Math.round(top-size*age/1700),Math.ceil(size/32));
+          ctx.globalAlpha = 1;
+        }
+      }
+    }
+
+    function animate(time) {
+      const active = start !== null && time-start < duration+1300;
+      if (time-lastPaint >= (active ? 16 : 55)) {
+        draw(time);
+        lastPaint = time;
+      }
+      if (!reduced.matches) frame = requestAnimationFrame(animate);
+    }
+    function refresh() {
+      cancelAnimationFrame(frame);
+      lastPaint = -Infinity;
+      animate(performance.now());
+    }
+    function resize() {
+      drawSky();
+      layout();
+      refresh();
+    }
+
+    function wave() {
+      form.hidden = true;
+      bubble.hidden = false;
+      byId('actions').hidden = true;
+      byId('status').textContent = 'Sending to the simulated crowd.';
+      resetStands();
+      lightUp(0);
+      start = performance.now();
+      refresh();
+    }
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      const text = message.value.trim();
+      if (!text) {
+        message.value = '';
+        message.focus();
+        message.reportValidity();
+        return;
+      }
+      bubble.textContent = text;
+      wave();
+    });
+    byId('replay').addEventListener('click', wave);
+    byId('reset').addEventListener('click', () => {
+      start = null;
+      byId('actions').hidden = true;
+      byId('status').textContent = '';
+      bubble.hidden = true;
+      form.hidden = false;
+      message.value = '';
+      message.focus();
+      resetStands();
+      lightUp(0);
+      refresh();
+    });
+    const ideas = ['Hello, world!', 'Do the wave!', 'Who wants pizza?', 'You all look great today!',
+                   'Can anybody hear me?', 'Beep boop!', 'Hello from Earth!', 'I just made my first website!'];
+    byId('shuffle').addEventListener('click', () => {
+      const choices = ideas.filter(idea => idea !== message.value);
+      message.value = choices[Math.floor(Math.random()*choices.length)];
+      message.focus();
+    });
+    byId('help').addEventListener('click', () => byId('about').showModal());
+    byId('close').addEventListener('click', () => byId('about').close());
+    reduced.addEventListener('change', refresh);
+    drawLogo();
+    resize();
+    new ResizeObserver(resize).observe(crowd);
+  </script>
+</body>
+</html>
